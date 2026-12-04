@@ -16,6 +16,7 @@ import tokenizers
 from keras.src.saving import serialization_lib
 from tokenizers import decoders
 from tokenizers import models
+from tokenizers import normalizers
 from tokenizers import pre_tokenizers
 
 from keras_hub.src.api_export import keras_hub_export
@@ -286,6 +287,12 @@ class BytePairTokenizer(tokenizer.Tokenizer):
     ['butterfly']
     """
 
+    # How the `tokenizers` path prepares text for the merges. A subclass sets
+    # these to match its reference tokenizer: the regex that splits text into
+    # words, and whether text is NFC-normalized first.
+    _tokenizers_split_regex = None
+    _tokenizers_nfc_normalize = False
+
     def __init__(
         self,
         vocabulary=None,
@@ -405,11 +412,22 @@ class BytePairTokenizer(tokenizer.Tokenizer):
         )
         if self.unsplittable_tokens:
             self._tokenizer.add_special_tokens(self.unsplittable_tokens)
+        if self._tokenizers_nfc_normalize:
+            self._tokenizer.normalizer = normalizers.NFC()
+        # TODO: `SPLIT_PATTERN_TOKENIZERS` is passed as a plain string, which
+        # `tokenizers` matches literally, so by default the text is not split
+        # at all. Wrapping it in `tokenizers.Regex` changes the output of
+        # other tokenizers (`test_tokenize_prefix_space` and
+        # `test_special_whitespace` fail), so only a subclass that sets
+        # `_tokenizers_split_regex` gets a real regex split.
+        split_pattern = SPLIT_PATTERN_TOKENIZERS
+        if self._tokenizers_split_regex is not None:
+            split_pattern = tokenizers.Regex(self._tokenizers_split_regex)
         # Ensure the implementation matches Llama3's tokenizer behavior.
         self._tokenizer.pre_tokenizer = pre_tokenizers.Sequence(
             [
                 pre_tokenizers.Split(
-                    pattern=SPLIT_PATTERN_TOKENIZERS, behavior="isolated"
+                    pattern=split_pattern, behavior="isolated"
                 ),
                 pre_tokenizers.ByteLevel(
                     add_prefix_space=self.add_prefix_space, use_regex=False

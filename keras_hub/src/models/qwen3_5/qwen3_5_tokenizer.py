@@ -2,6 +2,13 @@ from keras_hub.src.api_export import keras_hub_export
 from keras_hub.src.models.qwen3_5.qwen3_5_backbone import Qwen3_5Backbone
 from keras_hub.src.tokenizers.byte_pair_tokenizer import BytePairTokenizer
 
+# The pre-tokenizer regex of Qwen3.5's `tokenizer.json`. Unlike Llama3's, it
+# keeps combining marks with their letters and splits off every digit.
+SPLIT_PATTERN = (
+    "(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?[\\p{L}\\p{M}]+|\\p{N}"
+    "| ?[^\\s\\p{L}\\p{M}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+"
+)
+
 
 @keras_hub_export(
     [
@@ -23,6 +30,10 @@ class Qwen3_5Tokenizer(BytePairTokenizer):
     """
 
     backbone_cls = Qwen3_5Backbone
+    # Qwen3.5's `tokenizer.json` NFC-normalizes text and splits it with its
+    # own regex.
+    _tokenizers_split_regex = SPLIT_PATTERN
+    _tokenizers_nfc_normalize = True
 
     def __init__(
         self,
