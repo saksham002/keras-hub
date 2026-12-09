@@ -297,8 +297,15 @@ class Qwen3_5Attention(keras.layers.Layer):
             return key, value
 
         if cache is not None:
-            key_cache = cache[:, 0, ...]
-            value_cache = cache[:, 1, ...]
+            # A `(key_cache, value_cache)` pair is updated and returned as a
+            # pair, so a decoding loop can carry the two buffers separately
+            # with nothing stacked or unstacked per step.
+            separate = isinstance(cache, (tuple, list))
+            if separate:
+                key_cache, value_cache = cache
+            else:
+                key_cache = cache[:, 0, ...]
+                value_cache = cache[:, 1, ...]
             if cache_update_index is None:
                 key = key_cache
                 value = value_cache
@@ -307,7 +314,10 @@ class Qwen3_5Attention(keras.layers.Layer):
                 start = [0, cache_update_index, 0, 0]
                 key = ops.slice_update(key_cache, start, key_update)
                 value = ops.slice_update(value_cache, start, value_update)
-                cache = ops.stack((key, value), axis=1)
+                if separate:
+                    cache = (key, value)
+                else:
+                    cache = ops.stack((key, value), axis=1)
         else:
             if cache_update_index is not None:
                 raise ValueError(

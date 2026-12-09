@@ -322,7 +322,10 @@ class Qwen3_5TransformerDecoder(keras.layers.Layer):
         )
         batch_size = ops.shape(decoder_sequence)[0]
         input_length = output_length = ops.shape(decoder_sequence)[1]
-        if self_attention_cache is not None:
+        if isinstance(self_attention_cache, (tuple, list)):
+            # A `(key_cache, value_cache)` pair, each (batch, seq_len, ...).
+            input_length = ops.shape(self_attention_cache[0])[1]
+        elif self_attention_cache is not None:
             input_length = ops.shape(self_attention_cache)[2]
 
         cache_update_index = (
